@@ -144,10 +144,41 @@ async function main() {
   // ── classify.js ──
   {
     const ctx = sandbox(['src/core/engine.js', 'src/core/classify.js']);
-    check(ctx.classifyRankLoss(1, 0).tier === 'best' && ctx.classifyRankLoss(3, 59).tier === 'excellent', 'top-three engine moves within 60cp are best or excellent');
-    check(ctx.classifyRankLoss(2, 400).tier === 'blunder' && ctx.classifyRankLoss(3, 80).tier === 'inaccuracy', 'a top-three move that loses material is graded by its loss, not its rank');
-    check(ctx.classifyRankLoss(5, 59).tier === 'good' && ctx.classifyRankLoss(5, 60).tier === 'inaccuracy', 'good/inaccuracy boundary is 60cp');
-    check(ctx.classifyRankLoss(5, 120).tier === 'mistake' && ctx.classifyRankLoss(5, 250).tier === 'blunder', 'mistake and blunder boundaries are 120cp and 250cp');
+    const grade = (rank, before, after) => ctx.classifyRankLoss(rank, ctx.winChanceDrop(before, after)).tier;
+    check(grade(1, 0, 0) === 'best' && grade(3, 0, -59) === 'excellent', 'top-three engine moves within 60cp are best or excellent');
+    check(grade(2, 0, -400) === 'blunder' && grade(3, 0, -80) === 'inaccuracy', 'a top-three move that loses material is graded by its loss, not its rank');
+    check(grade(5, 0, -59) === 'good' && grade(5, 0, -60) === 'inaccuracy', 'good/inaccuracy boundary is 60cp from a level position');
+    check(grade(5, 0, -120) === 'mistake' && grade(5, 0, -250) === 'blunder', 'mistake and blunder boundaries are 120cp and 250cp from a level position');
+    check(grade(5, 1200, 900) === 'good' && grade(5, -900, -1200) === 'good', 'the same loss is not a mistake once the game is decided');
+    check(grade(5, 1200, 0) === 'blunder' && grade(5, 1200, 200) === 'blunder' && grade(5, 9990, 0) === 'blunder', 'throwing a won game away is still a blunder');
+    check(grade(5, 9995, 900) === 'good' && grade(5, 9995, 300) === 'blunder', 'letting a forced mate slip is graded by what is left');
+    check(ctx.cappedLoss(9995, 900) === 100 && ctx.cappedLoss(0, -9998) === 1000 && ctx.cappedLoss(0, 40) === 0, 'reported loss clamps scores to ten pawns');
+
+    // classifyMove with a scripted engine: [scores before (MultiPV), score after].
+    const classify = (fen, uci, lines, after) => {
+      const g = new ctx.Chess(fen);
+      g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+      ctx.scripted = { before: { bestmove: lines[0].pv[0], lines }, after: { bestmove: after.pv[0], info: after }, fen };
+      ctx.scriptedUci = uci;
+      ctx.scriptedAfter = g.fen();
+      vm.runInContext(`engineClient.evaluate = f => Promise.resolve(f === scripted.fen ? scripted.before : scripted.after);
+        PIECE_NAME = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+        moveFromUci = (f, u) => new Chess(f).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+        materialValue = p => ({ p: 100, n: 300, b: 325, r: 500, q: 900 })[p] || 0;
+        reviewPositionSummary = () => '';`, ctx);
+      return vm.runInContext('classifyMove(scripted.fen, scriptedUci, scriptedAfter)', ctx);
+    };
+    const rooks = '8/8/8/3k4/8/8/8/R3K2R w - - 0 1';
+    const slow = await classify(rooks, 'a1c1', [{ mate: 6, pv: ['h1h4'] }], { cp: -1500, mate: null, pv: ['d5d4'] });
+    check(slow.tier === 'good' && slow.loss === 0, 'a slower win with two extra rooks is not a mistake');
+    const mateFen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 1';
+    const skipped = await classify(mateFen, 'g6e4', [{ mate: 1, pv: ['g6g7'] }], { mate: -3, pv: ['h8g8'] });
+    check(skipped.tier === 'blunder' && skipped.loss >= 250, 'skipping mate in one is a blunder even with a win in hand');
+    const lost = '6k1/5ppp/8/8/8/7P/q4PP1/1r1R2K1 w - - 0 1';
+    const walked = await classify(lost, 'h3h4', [{ cp: -900, pv: ['g1h2'] }], { mate: 1, pv: ['b1d1'] });
+    check(walked.tier === 'blunder', 'walking into mate in one is a blunder even in a lost position');
+    const doomed = await classify(lost, 'h3h4', [{ mate: -2, pv: ['g1h2'] }], { mate: 1, pv: ['b1d1'] });
+    check(doomed.tier === 'good', 'a move is not blamed for a mate that was already forced');
     check(ctx.accuracyFromTallies({}, 0) === null, 'no moves means no accuracy');
     check(ctx.accuracyFromTallies({ best: 2 }, 2) === 100 && ctx.accuracyFromTallies({ best: 1, blunder: 1 }, 2) === 53, 'accuracy weights each tier');
   }

@@ -469,7 +469,8 @@
 
   // ── Retry a reviewed mistake ─────────────────────
   // The engine's choice counts, and so does any of its top three moves that
-  // it rates within half a pawn of the best.
+  // keeps the winning chances within what half a pawn is worth in a level
+  // position (levelWinDrop in classify.js).
   const RETRY_MARGIN = 50;
   function setNote(text) { document.getElementById('game-viewer-note').textContent = text; }
 
@@ -533,11 +534,6 @@
       .catch(() => []);
   }
 
-  function score(line) {
-    if (line.mate !== null && line.mate !== undefined) return line.mate > 0 ? 100000 - line.mate : -100000 - line.mate;
-    return line.cp || 0;
-  }
-
   function gradeRetry(uci, typed) {
     const retry = viewer && viewer.retry;
     if (!retry || retry.solved || retry.busy) return;
@@ -572,8 +568,10 @@
       if (!viewer || viewer.retry !== retry) return;
       const best = lines[0];
       const mine = lines.find(l => l.pv[0] === uci);
-      if (best && mine && score(mine) >= score(best) - RETRY_MARGIN) {
-        accept(`${move.san} is also strong: the engine rates it within half a pawn of ${retry.review.bestSan || 'its first choice'}.`);
+      // A mate in one is never matched by a slower win (a mating move was
+      // already accepted above).
+      if (best && mine && best.mate !== 1 && winChanceDrop(scoreToCp(best), scoreToCp(mine)) <= levelWinDrop(RETRY_MARGIN)) {
+        accept(`${move.san} is also strong: it keeps nearly the same winning chances as ${retry.review.bestSan || 'the engine\'s choice'}.`);
       } else {
         setNote(`${move.san} is not it. Try again, or show the answer.`);
       }

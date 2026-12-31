@@ -1926,6 +1926,31 @@ async page => {
     return problems;
   });
 
+  await check('critical moments rank by winning chances given away, not raw centipawns', async () => {
+    await page.goto(base + '/?view=coach');
+    await page.evaluate(() => { localStorage.clear(); });
+    await page.goto(base + '/?view=coach');
+    await page.waitForFunction(() => typeof GameArchive !== 'undefined' && !!coachBoard);
+    const plies = await page.evaluate(() => {
+      coachGame = new Chess();
+      ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O'].forEach(m => coachGame.move(m));
+      coachLocalGameId = 'fixture-critical';
+      const row = (ply, tier, loss, winDrop) => ({ ply, pairNum: (ply + 1) / 2, tier, loss, winDrop, userSan: 'e4', bestSan: 'd4', localGameId: coachLocalGameId });
+      coachReviewLog = [
+        row(1, 'good', 400, 0.01),
+        row(3, 'inaccuracy', 80, 0.073),
+        row(5, 'blunder', 300, 0.25),
+        row(7, 'mistake', 150)   // saved before winDrop existed
+      ];
+      coachStats = { moves: 4, best: 0, excellent: 0, good: 1, inaccuracy: 1, mistake: 1, blunder: 1 };
+      showPostGameSummary('Resigned.');
+      const out = Array.from(document.querySelectorAll('#summary-critical-list .moment-row')).map(el => el.dataset.ply);
+      closeSummaryOverlay();
+      return out;
+    });
+    return plies.join() === '5,7,3' ? [] : ['critical moments were ' + plies.join()];
+  });
+
   await check('finished games are archived and reopen in a viewer that leaves the live game alone', async () => {
     const problems = [];
     await page.goto(base + '/?view=coach');

@@ -8,18 +8,44 @@
 // ─────────────────────────────────────────────
 const COACH_DEPTH = 12;
 
+// Chance of winning (0 to 1) for a score in centipawns, on the same curve as
+// the evaluation bar and move-flair.js. Mates from scoreToCp land at the ends.
+function winChance(cp) {
+  return 1 / (1 + Math.exp(-0.00368208 * Math.max(-2000, Math.min(2000, cp))));
+}
+
+function winChanceDrop(cpBefore, cpAfter) {
+  return Math.max(0, winChance(cpBefore) - winChance(cpAfter));
+}
+
+// The drop that losing `cp` centipawns costs from a level position. Grades are
+// set in these terms: from level, 60/120/250cp are the inaccuracy, mistake and
+// blunder lines, and the same loss matters less once the game is decided.
+function levelWinDrop(cp) {
+  return winChanceDrop(0, -cp);
+}
+
+// Reported losses clamp both scores to ±10 pawns, so letting a forced mate
+// slip while still winning easily does not read as a 90-pawn loss.
+const LOSS_SCORE_CAP = 1000;
+function cappedLoss(cpBefore, cpAfter) {
+  const cap = cp => Math.max(-LOSS_SCORE_CAP, Math.min(LOSS_SCORE_CAP, cp));
+  return Math.max(0, cap(cpBefore) - cap(cpAfter));
+}
+
 // Rank-and-loss aware classification. `rank` is 1 if user played the engine's
-// #1 move, 2 or 3 if it was a top-3 alternative, otherwise null. A top-3
-// alternative is Excellent only while it stays within the Good margin (60cp):
-// when the engine's second choice already loses a piece, rank is no excuse.
-function classifyRankLoss(rank, loss) {
+// #1 move, 2 or 3 if it was a top-3 alternative, otherwise null. `drop` is the
+// winning chance given away (winChanceDrop). A top-3 alternative is Excellent
+// only while it stays within the Good margin: when the engine's second choice
+// already loses a piece, rank is no excuse.
+function classifyRankLoss(rank, drop) {
   if (rank === 1) return { tier: 'best',      label: 'Best move', emoji: '★' };
-  if ((rank === 2 || rank === 3) && loss < 60)
+  if ((rank === 2 || rank === 3) && drop < levelWinDrop(60))
                   return { tier: 'excellent', label: 'Excellent', emoji: '✦' };
-  if (loss < 60)  return { tier: 'good',       label: 'Good',       emoji: '👍' };
-  if (loss < 120) return { tier: 'inaccuracy', label: 'Inaccuracy', emoji: '⚠' };
-  if (loss < 250) return { tier: 'mistake',    label: 'Mistake',    emoji: '✗' };
-  return            { tier: 'blunder',     label: 'Blunder',    emoji: '💥' };
+  if (drop < levelWinDrop(60))  return { tier: 'good',       label: 'Good',       emoji: '👍' };
+  if (drop < levelWinDrop(120)) return { tier: 'inaccuracy', label: 'Inaccuracy', emoji: '⚠' };
+  if (drop < levelWinDrop(250)) return { tier: 'mistake',    label: 'Mistake',    emoji: '✗' };
+  return { tier: 'blunder',     label: 'Blunder',    emoji: '💥' };
 }
 
 function movePurposeText(fenBefore, bestUci, userUciMove, bestLine, afterInfo) {
@@ -208,11 +234,11 @@ async function classifyMove(fenBefore, userUciMove, fenAfter) {
   const cpAfter = afterPosition.in_checkmate()
     ? 10000
     : (afterPosition.in_draw() ? 0 : -scoreToCp(afterInfo));
-  let loss = Math.max(0, cpBefore - cpAfter);
+  let loss = cappedLoss(cpBefore, cpAfter);
+  let drop = winChanceDrop(cpBefore, cpAfter);
 
-  // Centipawn conversion intentionally keeps mate scores close together so
-  // charts remain bounded, but that makes missing mate-in-one look like a
-  // one-centipawn loss when a slower forced mate remains. Preserve the
+  // Skipping mate-in-one costs almost no winning chances when a slower mate
+  // or a won position remains, so the drop alone would excuse it. Preserve the
   // training meaning: any non-mating move that skips an immediate mate is a
   // blunder even if Stockfish still sees a forced win.
   const missedImmediateMate = !!(
@@ -220,9 +246,17 @@ async function classifyMove(fenBefore, userUciMove, fenAfter) {
     userUciMove !== bestUci &&
     !afterPosition.in_checkmate()
   );
-  if (missedImmediateMate) loss = Math.max(loss, 250);
+  // Likewise walking into mate-in-one from a lost position that was not yet
+  // a forced mate.
+  const allowedImmediateMate = !!(
+    bestLine && !(bestLine.mate < 0) && afterInfo && afterInfo.mate === 1
+  );
+  if (missedImmediateMate || allowedImmediateMate) {
+    loss = Math.max(loss, 250);
+    drop = Math.max(drop, levelWinDrop(250));
+  }
 
-  const cls = classifyRankLoss(missedImmediateMate ? null : rank, loss);
+  const cls = classifyRankLoss(missedImmediateMate || allowedImmediateMate ? null : rank, drop);
 
   // Build top-3 alternatives for the review card. Each line carries its first-move
   // SAN (the candidate), its eval in centipawns, and a short PV preview.
@@ -248,6 +282,7 @@ async function classifyMove(fenBefore, userUciMove, fenAfter) {
     emoji: cls.emoji,
     flair,
     loss: rank === 1 ? 0 : Math.round(loss),
+    winDrop: rank === 1 ? 0 : drop,
     rank,
     bestUci,
     bestSan: bestUci ? uciToSan(fenBefore, bestUci) : null,

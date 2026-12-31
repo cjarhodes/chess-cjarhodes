@@ -59,6 +59,7 @@ function practiceItemFromReview(review) {
   };
 }
 
+// Centipawns lost from a level position; graded as winning chances (levelWinDrop).
 const PRACTICE_SOUND_LOSS_CP = 80;
 const PRACTICE_INACCURACY_LOSS_CP = 200;
 const PRACTICE_ANALYSIS_DEPTH = 12;

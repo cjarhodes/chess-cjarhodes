@@ -335,10 +335,13 @@ function showPostGameSummary(endMsg) {
     hideEl(byId('summary-opening-section'));
   }
 
-  // Critical moments — top 3 worst non-best moves, threshold loss ≥ 30cp
+  // Critical moments — the 3 non-best moves that gave away the most winning
+  // chances, from what 30cp costs in a level position. Reviews saved before
+  // winDrop existed fall back to their centipawn loss.
+  const dropOf = r => Number.isFinite(r.winDrop) ? r.winDrop : levelWinDrop(r.loss || 0);
   const critical = coachReviewLog
-    .filter(r => r.tier && r.tier !== 'unknown' && r.tier !== 'best' && (r.loss || 0) >= 30)
-    .sort((a, b) => (b.loss || 0) - (a.loss || 0))
+    .filter(r => r.tier && r.tier !== 'unknown' && r.tier !== 'best' && dropOf(r) >= levelWinDrop(30))
+    .sort((a, b) => dropOf(b) - dropOf(a))
     .slice(0, 3);
   const critList = byId('summary-critical-list');
   critList.replaceChildren();
