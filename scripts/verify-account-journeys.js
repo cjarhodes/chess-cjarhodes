@@ -303,6 +303,19 @@ async browserPage => {
     assert(kept()&&kept().attempts===3&&kept().source_move_id===firstMove,'taking back a repeated mistake keeps the practised drill and its source');
     await a.evaluate(r=>runAccountMoveWrite(()=>deleteRemoteCoachMove(r)),mistake.first);
     assert(kept()&&kept().attempts===3,'taking back the original move keeps a practised drill');
+    // Re-checking old mistakes corrects the account row; a failed write changes nothing.
+    tables.coach_moves.push({id:id(),user_id:users.a.id,game_id:'old-game',ply:9,pair_num:5,phase:'endgame',played_at:new Date().toISOString(),classification:'blunder',centipawn_loss:3873,tags:['endgame_technique'],fen_before:'8/8/8/3k4/8/8/8/R3K2R w - - 0 1',user_uci:'a1c1',best_uci:'h1h4'});
+    const oldRow=tables.coach_moves[tables.coach_moves.length-1];
+    await a.evaluate(()=>refreshRemoteInsights({silent:true}));
+    await openSettings(a,'data');
+    await a.evaluate(()=>{window.realClassify=classifyMove;classifyMove=async()=>({tier:'good',loss:0});});
+    offline=true;await a.evaluate(()=>recheckSavedMistakes());offline=false;
+    assert(oldRow.classification==='blunder'&&await a.evaluate(()=>currentInsightEntries().some(e=>e.userUci==='a1c1'&&e.tier==='blunder')),'a re-check that cannot reach the account changes nothing');
+    await a.evaluate(()=>recheckSavedMistakes());
+    assert(oldRow.classification==='good'&&oldRow.tags.length===0,'re-checking corrects the account row: '+await a.locator('#regrade-status').textContent());
+    await a.evaluate(()=>{classifyMove=window.realClassify;});
+    await a.evaluate(()=>refreshRemoteInsights({silent:true}));
+    assert(await a.evaluate(()=>currentInsightEntries().some(e=>e.userUci==='a1c1'&&e.tier==='good')),'the corrected grade comes back from the account');
     // Failed sign-out must leave the real session and UI consistent.
     failLogout=true;await openSettings(b,'account');await b.locator('#btn-coach-logout').click();
     await b.waitForFunction(()=>!coachAuthUser&&document.querySelector('#coach-auth-status').textContent.includes('Signed out on this browser.'));

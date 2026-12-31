@@ -89,7 +89,10 @@ tiers (best, excellent, good, inaccuracy, mistake, blunder). Tiers go by the
 winning chances a move gives away, not raw centipawns: from a level position
 60, 120 and 250 centipawns are the inaccuracy, mistake and blunder lines, and
 the same loss counts for less once the game is won or lost. Skipping a mate in
-one, or walking into one, is always a blunder. After the
+one, or walking into one, is always a blunder. **Settings → Training data →
+Re-check old mistakes** grades saved mistakes again under this rule and takes
+the false ones out of practice, here and in the account; it never makes a grade
+harsher and deletes nothing (`src/coach/regrade.js`). After the
 game, a post-game review summarizes accuracy, phases, and key moments.
 Missed moves feed a practice/drill loop — spaced review of your own
 mistakes, independent of the Library's opening quizzes. Coach works

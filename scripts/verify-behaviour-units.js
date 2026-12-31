@@ -1926,6 +1926,41 @@ async page => {
     return problems;
   });
 
+  await check('re-checking old mistakes clears false ones, keeps real ones and stops with Settings', async () => {
+    const problems = [];
+    await freshCoach();
+    await page.evaluate(() => {
+      const row = (ply, fenBefore, userUci, bestUci) => ({ id: null, gameId: null, localGameId: 'old-game', ts: Date.now() - 1000 + ply, tier: 'blunder', loss: 900, phase: 'endgame', tags: ['endgame_technique'], pairNum: ply, ply, fenBefore, userUci, bestUci });
+      saveInsights({ v: 1, entries: [
+        row(1, '8/8/8/3k4/8/8/8/R3K2R w - - 0 1', 'a1c1', 'h1h4'),
+        row(2, 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2g4', 'e2e4')
+      ] });
+      renderInsights();
+    });
+    // Closing Settings stops a check without changing anything it had not reached.
+    await openSettings(page, 'data');
+    await page.evaluate(() => { window.realClassify = classifyMove; classifyMove = () => new Promise(resolve => { window.releaseClassify = () => resolve({ tier: 'good', loss: 0 }); }); });
+    await page.locator('#btn-regrade-mistakes').click();
+    await page.waitForFunction(() => window.releaseClassify);
+    await closeSettings(page);
+    await page.evaluate(() => { window.releaseClassify(); classifyMove = window.realClassify; });
+    await page.waitForFunction(() => !regradeRun);
+    if (await page.evaluate(() => loadInsights().entries.some(e => e.tier !== 'blunder'))) problems.push('a check stopped by closing Settings still changed a grade');
+    await openSettings(page, 'data');
+    await page.locator('#btn-regrade-mistakes').click();
+    await page.waitForFunction(() => /^Checked/.test(document.getElementById('regrade-status').textContent), null, { timeout: 45000 });
+    const after = await page.evaluate(() => ({
+      status: document.getElementById('regrade-status').textContent,
+      entries: loadInsights().entries.map(e => [e.tier, e.tags.length]),
+      queued: practiceItemsForEntries(currentInsightEntries(), insightTagCounts(currentInsightEntries())).map(i => i.entry.userUci)
+    }));
+    if (JSON.stringify(after.entries) !== '[["good",0],["blunder",1]]') problems.push('grades after the check: ' + JSON.stringify(after.entries));
+    if (after.queued.includes('a1c1') || !after.queued.includes('g2g4')) problems.push('practice queue after the check: ' + after.queued);
+    if (!/1 no longer counts as a mistake/.test(after.status)) problems.push('status: ' + after.status);
+    await closeSettings(page);
+    return problems;
+  });
+
   await check('critical moments rank by winning chances given away, not raw centipawns', async () => {
     await page.goto(base + '/?view=coach');
     await page.evaluate(() => { localStorage.clear(); });

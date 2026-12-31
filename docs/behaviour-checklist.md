@@ -64,6 +64,7 @@ Reference screenshots: [`docs/baseline/`](baseline/), regenerated with
 - [ ] The opponent replies after every move, including after captures. **S**
 - [ ] Every user move is classified (best → blunder) against the engine. **S**
 - [ ] Tiers go by winning chances given away: 60/120/250cp from a level position, more once the game is decided. **B**
+- [ ] Re-check old mistakes lowers saved grades that no longer count (browser and account), never raises one, and stops when Settings closes. **U**, **S**
 - [ ] A missed mate-in-one, or walking into one, is classified as a blunder; delivering mate is classified as best and stays scorable. **S**
 - [ ] The engine wrapper detects and uses only the UCI options the bundled Stockfish announces. **S**
 - [ ] A worker error fails both active and queued engine tasks, and the engine resets to idle. **U**
