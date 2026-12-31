@@ -1942,8 +1942,10 @@ async page => {
     await page.evaluate(() => { window.realClassify = classifyMove; classifyMove = () => new Promise(resolve => { window.releaseClassify = () => resolve({ tier: 'good', loss: 0 }); }); });
     await page.locator('#btn-regrade-mistakes').click();
     await page.waitForFunction(() => window.releaseClassify);
-    await closeSettings(page);
-    await page.evaluate(() => { window.releaseClassify(); classifyMove = window.realClassify; });
+    // The result lands in the same task as the close, before the browser
+    // sends the dialog's close event.
+    await page.evaluate(() => { SettingsSheet.close(); window.releaseClassify(); classifyMove = window.realClassify; });
+    await page.waitForFunction(() => !/settings=/.test(location.search));
     await page.waitForFunction(() => !regradeRun);
     if (await page.evaluate(() => loadInsights().entries.some(e => e.tier !== 'blunder'))) problems.push('a check stopped by closing Settings still changed a grade');
     await openSettings(page, 'data');

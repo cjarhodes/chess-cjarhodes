@@ -12,6 +12,10 @@ const REGRADE_ABORT_RETRIES = 20;
 let regradeRun = null;                 // { stop } while a check is running
 const regradeChecked = new Set();      // moves already checked on this page, so a stopped check resumes
 
+// Reads the sheet itself as well: the browser sends the dialog's close event a
+// little after it closes, and a result can land in between.
+function regradeStopped(run) { return run.stop || !SettingsSheet.isOpen(); }
+
 function regradeKey(entry) { return `${entry.fenBefore}|${entry.userUci}`; }
 function regradeCandidate(entry) {
   return !!(entry && isInsightProblem(entry.tier) && entry.fenBefore && entry.userUci);
@@ -31,10 +35,10 @@ async function regradeClassify(entry, run) {
   const after = new Chess(entry.fenBefore);
   const uci = entry.userUci;
   if (!after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined })) return null;
-  for (let attempt = 1; !run.stop; attempt++) {
+  for (let attempt = 1; !regradeStopped(run); attempt++) {
     // The opponent may still be replying when Settings opens.
-    while (coachThinking && !run.stop) await new Promise(resolve => setTimeout(resolve, 200));
-    if (run.stop) return null;
+    while (coachThinking && !regradeStopped(run)) await new Promise(resolve => setTimeout(resolve, 200));
+    if (regradeStopped(run)) return null;
     try {
       return await classifyMove(entry.fenBefore, uci, after.fen());
     } catch (err) {
@@ -99,7 +103,7 @@ async function recheckSavedMistakes() {
     for (const [key, entry] of queue) {
       setRegradeStatus(`Checking ${done + 1} of ${queue.length} saved mistakes…`);
       const result = await regradeClassify(entry, run);
-      if (run.stop || coachMemoryOwnerId() !== ownerId) break;
+      if (regradeStopped(run) || coachMemoryOwnerId() !== ownerId) break;
       done++;
       if (!result || result.tier === 'unknown') { ungraded++; continue; }
       if (await saveRegrade(key, result, ownerId)) {
