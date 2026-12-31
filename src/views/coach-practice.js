@@ -283,7 +283,16 @@ async function evaluatePracticeMove(session, actualUci) {
     replyUci = (afterResult.info && afterResult.info.pv && afterResult.info.pv[0]) || (afterResult.lines && afterResult.lines[0] && afterResult.lines[0].pv && afterResult.lines[0].pv[0]);
   }
   if (analysis.bestCp == null || candidateCp == null) return { unknown: true };
-  const loss = Math.max(0, Math.round(analysis.bestCp - candidateCp));
+  // Same rule as play (classify.js): a move counts by the winning chances it
+  // gives away, so a drill never rejects a move Coach would call good.
+  const loss = Math.round(cappedLoss(analysis.bestCp, candidateCp));
+  const drop = winChanceDrop(analysis.bestCp, candidateCp);
+  // An authored check (learning-transfer.js) tests one idea, often in a won
+  // position, so there a move that merely keeps the win is not enough.
+  const authored = !!(session.item && session.item.learningTransfer);
+  const rawLoss = Math.max(0, analysis.bestCp - candidateCp);
+  const within = cp => authored ? rawLoss <= cp : drop <= levelWinDrop(cp);
+  const sound = within(PRACTICE_SOUND_LOSS_CP);
   const candidatePosition = new Chess(coachGame.fen());
   const candidateMove = candidatePosition.move({
     from: actualUci.slice(0, 2),
@@ -294,8 +303,8 @@ async function evaluatePracticeMove(session, actualUci) {
   const expectedIsMate = practiceMoveIsMate(analysis.fen || coachGame.fen(), expected);
   const forcedMateMiss = (analysis.bestMate === 1 || expectedIsMate) && !candidateIsMate;
   return {
-    sound: !forcedMateMiss && loss <= PRACTICE_SOUND_LOSS_CP,
-    inaccurate: !forcedMateMiss && loss > PRACTICE_SOUND_LOSS_CP && loss <= PRACTICE_INACCURACY_LOSS_CP,
+    sound: !forcedMateMiss && sound,
+    inaccurate: !forcedMateMiss && !sound && within(PRACTICE_INACCURACY_LOSS_CP),
     loss: forcedMateMiss ? Math.max(loss, 250) : loss,
     replyUci
   };

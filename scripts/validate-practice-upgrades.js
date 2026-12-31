@@ -53,6 +53,7 @@ function extractConst(name) {
 }
 
 const code = [
+  extractConst('LOSS_SCORE_CAP'), extract('winChance'), extract('winChanceDrop'), extract('levelWinDrop'), extract('cappedLoss'),
   extractConst('PRACTICE_SOUND_LOSS_CP'),
   extractConst('PRACTICE_INACCURACY_LOSS_CP'),
   extract('fenSideToUserSide'), extract('practiceMoveFor'), extract('practiceIdeaForMove'), extract('practicePromptForItem'), extract('practiceHintForSession'),
@@ -103,6 +104,18 @@ function makeSession(known, bestCp, extra = {}) {
   session = makeSession({ f2f3: -130 }, 0); context.coachPracticeSession = session;
   result = await context.evaluatePracticeMove(session, 'f2f3');
   assert(result.sound === false && result.inaccurate === true, 'inaccurate alternatives should stay incorrect');
+
+  session = makeSession({ f2f3: 900 }, 1200); context.coachPracticeSession = session;
+  result = await context.evaluatePracticeMove(session, 'f2f3');
+  assert(result.sound === true, 'an alternative that keeps a won game won should be accepted');
+
+  session = makeSession({ f2f3: 900 }, 1200); session.item.learningTransfer = { recordId: 'r' }; context.coachPracticeSession = session;
+  result = await context.evaluatePracticeMove(session, 'f2f3');
+  assert(result.sound === false, 'an authored check needs its idea, not just a move that keeps the win');
+
+  session = makeSession({ f2f3: 200 }, 1200); context.coachPracticeSession = session;
+  result = await context.evaluatePracticeMove(session, 'f2f3');
+  assert(result.sound === false && result.inaccurate === false, 'an alternative that throws the win away should be wrong');
 
   session = makeSession({}, null); context.coachPracticeSession = session;
   result = await context.evaluatePracticeMove(session, 'f2f3');

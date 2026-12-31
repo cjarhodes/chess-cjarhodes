@@ -263,6 +263,7 @@ function renderCoachReview(review) {
     msg = `Top-3 engine move (#${review.rank}). ${review.bestSan} was #1 — you're in great company.`;
   } else {
     msg = `The engine prefers ${review.bestSan}. You lost ${(review.loss / 100).toFixed(2)} pawns of evaluation with ${review.userSan}.`;
+    if (review.tier === 'good' && review.loss >= 60) msg += ' Your winning chances barely change, so it is not counted as a mistake.';
     if (review.whyBetter) msg += ' ' + review.whyBetter;
   }
   // Keep the existing explanation field useful on older markup, while newer

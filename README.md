@@ -85,7 +85,14 @@ on load) so it does not persist across browser sessions.
 
 **Coach** — Play a full game against the vendored Stockfish engine
 (WASM), with every move classified against engine evaluation into
-tiers (best, excellent, good, inaccuracy, mistake, blunder). After the
+tiers (best, excellent, good, inaccuracy, mistake, blunder). Tiers go by the
+winning chances a move gives away, not raw centipawns: from a level position
+60, 120 and 250 centipawns are the inaccuracy, mistake and blunder lines, and
+the same loss counts for less once the game is won or lost. Skipping a mate in
+one, or walking into one, is always a blunder. **Settings → Training data →
+Re-check old mistakes** grades saved mistakes again under this rule and takes
+the false ones out of practice, here and in the account; it never makes a grade
+harsher and deletes nothing (`src/coach/regrade.js`). After the
 game, a post-game review summarizes accuracy, phases, and key moments.
 Missed moves feed a practice/drill loop — spaced review of your own
 mistakes, independent of the Library's opening quizzes. Coach works
@@ -198,8 +205,8 @@ account). Opening one shows a viewer with its own board: step with the arrow
 keys or by clicking a move or the evaluation graph; each reviewed move shows
 its badge, and mistakes show the engine's choice as an arrow. On an inaccuracy, mistake or blunder,
 **Retry this move** lets you play the position again (on the board or typed):
-the engine's choice is accepted, and so is any of its top three moves it rates
-within half a pawn of it; **Show answer** draws the engine's move. Copy the PGN
+the engine's choice is accepted, and so is any of its top three moves that
+keeps nearly the same winning chances; **Show answer** draws the engine's move. Copy the PGN
 or delete the game there. The archive is included in training
 backups (Settings → Training data → Export backup), and importing merges games by id. The live
 game is never touched (`game-archive.js`).

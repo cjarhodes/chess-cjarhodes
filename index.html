@@ -170,6 +170,11 @@
       </div>
       <div class="growth-status training-data-last-backup" id="training-data-last-backup">Not backed up yet</div>
       <div class="growth-status" id="training-data-status" role="status" aria-live="polite"></div>
+      <div class="growth-status">Older games were graded more harshly when you were already winning or losing. Re-checking takes false mistakes out of practice, here and in your account. Games and drill history are kept.</div>
+      <div class="training-data-actions">
+        <button class="ctrl-btn" id="btn-regrade-mistakes" type="button">Re-check old mistakes</button>
+      </div>
+      <div class="growth-status" id="regrade-status" role="status" aria-live="polite"></div>
       </div>
     </section>
   </div>
@@ -1091,6 +1096,7 @@
 <script src="src/coach/dashboard.js"></script>
 <script src="src/coach/candidates.js"></script>
 <script src="src/coach/summary.js"></script>
+<script src="src/coach/regrade.js"></script>
 <script src="src/ui/sounds.js"></script>
 <script src="src/ui/layout.js"></script>
 <script src="src/ui/router.js"></script>

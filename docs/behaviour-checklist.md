@@ -63,7 +63,9 @@ Reference screenshots: [`docs/baseline/`](baseline/), regenerated with
 - [ ] New game, resign & review, play as White / Black / Random, take back (move pair), flip. **S** (partial)
 - [ ] The opponent replies after every move, including after captures. **S**
 - [ ] Every user move is classified (best → blunder) against the engine. **S**
-- [ ] A missed mate-in-one is classified as a blunder; delivering mate is classified as best and stays scorable. **S**
+- [ ] Tiers go by winning chances given away: 60/120/250cp from a level position, more once the game is decided. **B**
+- [ ] Re-check old mistakes lowers saved grades that no longer count (browser and account), never raises one, and stops when Settings closes. **U**, **S**
+- [ ] A missed mate-in-one, or walking into one, is classified as a blunder; delivering mate is classified as best and stays scorable. **S**
 - [ ] The engine wrapper detects and uses only the UCI options the bundled Stockfish announces. **S**
 - [ ] A worker error fails both active and queued engine tasks, and the engine resets to idle. **U**
 - [ ] Position resets cancel active and queued engine work (as abort errors) and clear any Show why analysis. **U**
@@ -110,7 +112,7 @@ Reference screenshots: [`docs/baseline/`](baseline/), regenerated with
 - [ ] A new item is due immediately; spacing intervals are 1 day, then 3 days, then `max(4, round(interval × ease))`; ease starts at 2.5, +0.08 per unassisted correct, −0.05 when the answer was revealed, −0.2 on a miss, floored at 1.3. A miss resets reps and makes the item due now. Three reps means mastered. **B** *(changes: FSRS, Phase 4)*
 - [ ] Each attempt appends an event (drill id, tag, FEN, best move, correct, result). **B**
 - [ ] Trend snapshots, rates and day streaks are computed correctly; a gap breaks the streak. **B**
-- [ ] Grading accepts sound alternatives within 80cp, rejects inaccurate ones, leaves the attempt ungraded when engine scores are missing, and treats a missed immediate mate as wrong. **B**, **S**
+- [ ] Grading accepts sound alternatives (within what 80cp costs from a level position; a plain 80cp in authored checks), rejects inaccurate ones, leaves the attempt ungraded when engine scores are missing, and treats a missed immediate mate as wrong. **B**, **S**
 - [ ] Hint ladder: concept prompt → piece → destination → answer (legal SAN). **B**, **S**
 - [ ] A drill can ask for a bounded, legal follow-up after the opponent's reply. **B**, **S**
 - [ ] A completed drill is recorded only once. **B**, **S**
