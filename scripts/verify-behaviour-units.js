@@ -1913,10 +1913,20 @@ async page => {
     await page.locator('#explore-engine-toggle').check();
     await page.locator('#explore-load-input').fill('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
     await page.locator('#explore-load-form button').click();
-    await page.waitForFunction(() => engineClient.current && engineClient.current.multipv === 3, null, { timeout: 15000 }).catch(() => {});
-    await page.locator('#nav-coach').click();
-    await page.waitForTimeout(150);
-    if (await page.evaluate(() => !!(engineClient.current && engineClient.current.multipv === 3))) problems.push('leaving Explore kept its engine search running ahead of Coach');
+    // Leave in the same task that sees the search running, and watch for the
+    // stop itself: how soon the engine answers depends on the machine.
+    const left = await page.waitForFunction(() => {
+      const task = engineClient.current;
+      if (!task || task.multipv !== 3) return null;
+      const worker = engineClient.worker, post = worker.postMessage;
+      let stopped = false;
+      worker.postMessage = function (message) { if (message === 'stop') stopped = true; return post.apply(this, arguments); };
+      document.getElementById('nav-coach').click();
+      window.exploreTask = task;
+      return new Promise(resolve => setTimeout(() => { worker.postMessage = post; resolve({ stopped }); }, 50));
+    }, null, { timeout: 15000 }).then(handle => handle.jsonValue());
+    if (!left.stopped) problems.push('leaving Explore kept its engine search running ahead of Coach');
+    await page.waitForFunction(() => engineClient.current !== window.exploreTask, null, { timeout: 15000 });
     await page.locator('#nav-library').click();
     await page.evaluate(() => { const op = document.querySelector('.opening-btn[data-id="italian"]'); op.click(); });
     await page.locator('#btn-quiz').click();
