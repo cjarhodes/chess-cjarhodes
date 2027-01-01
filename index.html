@@ -21,6 +21,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#f5efe3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
+  <script src="load-guard.js"></script>
   <script src="theme-init.js"></script>
   <link rel="preload" href="fonts/dm-sans-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces-600.woff2" as="font" type="font/woff2" crossorigin>
@@ -982,6 +983,8 @@
   <div class="summary-card" tabindex="-1">
     <div class="summary-title" id="summary-title">Game over</div>
     <div class="summary-subtitle" id="summary-subtitle" style="display:none;"></div>
+
+    <div class="summary-archive-warning" id="summary-archive-warning" role="alert" style="display:none;">This game could not be saved to your archive: this browser’s storage is full or blocked. Copy the PGN to keep it.</div>
 
     <!-- Coaching takeaway -->
     <div class="summary-takeaway" id="summary-takeaway" style="display:none;">

@@ -68,6 +68,12 @@ requirePattern(dailyTest, /plan\(12\)[\s\S]+another account cannot read the firs
 // CI runs every regression
 requirePattern(workflow, /for validator in scripts\/validate-\*\.js/, 'CI must run every validator');
 requirePattern(workflow, /scripts\/verify-browser\.sh[\s\S]+supabase test db --local/, 'CI must enforce the complete browser and database regressions');
+// CI runs every browser stage: all at once (no stage names), or split over
+// jobs with each stage in exactly one.
+const allStages = /ALL_STAGES=\(([^)]*)\)/.exec(fs.readFileSync(path.join(root, 'scripts/verify-browser.sh'), 'utf8'))[1].trim().split(/\s+/).sort();
+const ciStages = [...workflow.matchAll(/^\s+stages: (.+)$/gm)].flatMap(m => m[1].trim().split(/\s+/)).sort();
+const runsAll = /verify-browser\.sh\s*$/m.test(workflow);
+if (!runsAll && JSON.stringify(allStages) !== JSON.stringify(ciStages)) errors.push(`CI browser jobs must cover every stage once: ${ciStages} vs ${allStages}`);
 
 // Browser-only by design: the old service worker only removes itself
 requirePattern(serviceWorker, /registration\.unregister\(\)/, 'service-worker.js must remain a kill switch that unregisters earlier installs');

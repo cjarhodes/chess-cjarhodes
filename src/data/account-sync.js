@@ -227,6 +227,7 @@ async function initCoachDb() {
         adoptAnonymousPracticeProgress(coachAuthUser.id);
         adoptAnonymousDailySprint(coachAuthUser.id);
         if (typeof adoptAnonymousGrowthState === 'function') adoptAnonymousGrowthState(coachAuthUser.id);
+        if (typeof GameArchive !== 'undefined') GameArchive.adopt(coachAuthUser.id);
       }
       coachDbStatus = coachAccountSyncStatus();
       if (!coachAuthUser && authUrlState.present) {
@@ -261,6 +262,7 @@ async function initCoachDb() {
             adoptAnonymousPracticeProgress(coachAuthUser.id);
             adoptAnonymousDailySprint(coachAuthUser.id);
             if (typeof adoptAnonymousGrowthState === 'function') adoptAnonymousGrowthState(coachAuthUser.id);
+            if (typeof GameArchive !== 'undefined') GameArchive.adopt(coachAuthUser.id);
           }
           coachRemoteInsightEntries = null;
           coachRemoteInsightsLoaded = false;
@@ -862,6 +864,26 @@ function queueRemoteCoachGameUpdate(endReason) {
   }, REMOTE_GAME_SYNC_DEBOUNCE_MS);
 }
 
+// Every drill, a page at a time: one missing here would look unpractised on
+// this browser and come back as due.
+const DRILL_PAGE = 500;
+const DRILL_PAGES_MAX = 20;
+async function fetchRemoteDrills(ownerId) {
+  const rows = [];
+  for (let page = 0; page < DRILL_PAGES_MAX; page++) {
+    const result = await coachDbClient
+      .from('drill_queue')
+      .select('drill_key,source_move_id,tag,fen,best_uci,due_at,interval_days,ease,reps,attempts,correct,last_result,last_attempt_at,updated_at')
+      .eq('user_id', ownerId)
+      .order('drill_key', { ascending: true })
+      .range(page * DRILL_PAGE, (page + 1) * DRILL_PAGE - 1);
+    if (result.error) return result;
+    rows.push(...(result.data || []));
+    if ((result.data || []).length < DRILL_PAGE) break;
+  }
+  return { data: rows, error: null };
+}
+
 async function refreshRemoteInsights(opts = {}) {
   if (!hasCoachDbSession()) {
     coachRemoteInsightEntries = null;
@@ -887,11 +909,7 @@ async function refreshRemoteInsights(opts = {}) {
       .eq('user_id', ownerId)
       .order('played_at', { ascending: false })
       .limit(300),
-    coachDbClient
-      .from('drill_queue')
-      .select('drill_key,source_move_id,tag,fen,best_uci,due_at,interval_days,ease,reps,attempts,correct,last_result,last_attempt_at,updated_at')
-      .eq('user_id', ownerId)
-      .limit(300),
+    fetchRemoteDrills(ownerId),
     coachDbClient
       .from('practice_attempts')
       .select('id,drill_key,source_move_id,tag,attempted_at,correct,revealed,result')

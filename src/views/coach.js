@@ -201,6 +201,18 @@ function renderCoachPresentation() {
 }
 
 
+// A piece touched before a game is on does nothing, so say what starts one.
+function nudgeCoachStart() {
+  if (coachPracticeSession || coachThinking || coachIsReviewing()) return;
+  const next = byId('btn-coach-next-action');
+  const starts = ['game', 'practice'].includes(next.getAttribute('data-action')) && isVisible(next);
+  const button = starts ? next : byId('btn-coach-newgame');
+  setCoachStatus(`Press ${button.textContent.replace(/^▶\s*/, '')} first, then make your move.`);
+  button.classList.remove('nudge');
+  void button.offsetWidth; // restart the animation on a second try
+  button.classList.add('nudge');
+}
+
 function showCoachRetryStatus(msg) {
   const status = byId('coach-status');
   const retry = makeEl('button', 'movelist-copy', 'Retry');
@@ -571,7 +583,7 @@ function createCoachBoard(position, orientation) {
     draggable: true,
     orientation: orientation || 'white',
     onDragStart: function(source, piece) {
-      if (!coachGameActive || !coachGame) return false;
+      if (!coachGameActive || !coachGame) { nudgeCoachStart(); return false; }
       if (coachPracticeSession && coachPracticeSession.completed) return false;
       if (coachIsReviewing()) return false;
       // Only allow picking up pieces of the user's colour, ever.

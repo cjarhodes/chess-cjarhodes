@@ -223,7 +223,8 @@ function coachingTakeaway(reviews, phases) {
 
 function showPostGameSummary(endMsg) {
   coachLastEndMsg = endMsg;
-  if (typeof GameArchive !== 'undefined') GameArchive.record(endMsg);
+  const archived = typeof GameArchive === 'undefined' ? true : GameArchive.record(endMsg);
+  toggleEl(byId('summary-archive-warning'), archived === false);
   // Status-line pulse handed the baton to the overlay — remove it so reopens don't pulse again.
   byId('coach-status').classList.remove('status-ended');
   // Refresh the "Open review" button visibility now that we have an end message.
