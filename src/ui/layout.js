@@ -55,6 +55,26 @@ function layoutIsStacked() {
     });
   }
 
+  // Before a game, the start button sits right under the board: in the panel
+  // below it is off the first screen of a phone. It goes home once play
+  // starts, and in the wider layouts.
+  let startHome = null;
+  function placeStart() {
+    const button = document.getElementById('btn-coach-next-action');
+    const wrap = document.getElementById('coachBoard-wrap');
+    const view = document.getElementById('coach-view');
+    if (!button || !wrap || !view) return;
+    if (!startHome) {
+      startHome = document.createComment(' btn-coach-next-action sits here once a game is on ');
+      button.before(startHome);
+    }
+    const under = layoutIsStacked() && ['ready', 'complete', 'ended'].includes(view.dataset.uiState);
+    if (under === (wrap.nextElementSibling === button)) return;
+    const focused = document.activeElement === button;
+    if (under) wrap.after(button); else startHome.after(button);
+    if (focused) button.focus({ preventScroll: true });
+  }
+
   // Keep the current move in the middle of the strip (only the strip
   // scrolls, never the page).
   function centreCurrent(strip) {
@@ -102,7 +122,7 @@ function layoutIsStacked() {
     let frame = null;
     const schedule = () => {
       if (frame !== null) return;
-      frame = requestAnimationFrame(() => { frame = null; syncOrder(); });
+      frame = requestAnimationFrame(() => { frame = null; placeStart(); syncOrder(); });
     };
     const coach = document.getElementById('coach-view');
     if (coach) new MutationObserver(schedule).observe(coach, { attributes: true, attributeFilter: ['class', 'data-ui-state'] });
@@ -190,6 +210,7 @@ function layoutIsStacked() {
   // Going wide, the original order comes back before the strips go home;
   // going stacked, the strips move first and then everything is sorted.
   function relayout() {
+    placeStart();
     if (layoutIsStacked()) { placeStrips(); syncOrder(); }
     else { syncOrder(); placeStrips(); }
   }

@@ -35,7 +35,7 @@ async browserPage => {
     if (!tables[table]) return json({message:'Unexpected fixture path'},400);
     if (!owner) return json({message:'Not authenticated'},401);
     const matches = row => row.user_id === owner && [...params].every(([key,value]) => {
-      if (['select','order','limit','on_conflict'].includes(key)) return true;
+      if (['select','order','limit','offset','on_conflict'].includes(key)) return true;
       if (value.startsWith('eq.')) return String(row[key]) === value.slice(3);
       if (value.startsWith('neq.')) return String(row[key]) !== value.slice(4);
       return true;
@@ -45,6 +45,7 @@ async browserPage => {
       result = clone(rows);
       const order = params.get('order');
       if (order) { const [key,direction] = order.split('.'); result.sort((a,b)=>String(a[key]||'').localeCompare(String(b[key]||''))*(direction==='desc'?-1:1)); }
+      if (params.has('offset')) result = result.slice(Number(params.get('offset')));
       if (params.has('limit')) result = result.slice(0,Number(params.get('limit')));
       // Hold the first two profile reads at the same revision to force a real
       // read/write collision through the SDK's normal query builder.
@@ -316,6 +317,20 @@ async browserPage => {
     await a.evaluate(()=>{classifyMove=window.realClassify;});
     await a.evaluate(()=>refreshRemoteInsights({silent:true}));
     assert(await a.evaluate(()=>currentInsightEntries().some(e=>e.userUci==='a1c1'&&e.tier==='good')),'the corrected grade comes back from the account');
+    // An account with more drills than one page loads every one of them.
+    for(let i=0;i<620;i++)tables.drill_queue.push({id:id(),user_id:users.a.id,drill_key:'bulk-'+String(i).padStart(4,'0'),tag:'development',fen:'8/8/8/3k4/8/8/8/R3K2R w - - 0 1',best_uci:'h1h4',due_at:new Date().toISOString(),interval_days:3,ease:2.5,reps:1,attempts:1,correct:1,last_result:'correct',last_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+    await a.evaluate(()=>refreshRemoteInsights({silent:true}));
+    const bulk=await a.evaluate(()=>Object.keys(loadPracticeProgress().records).filter(key=>key.startsWith('bulk-')).length);
+    assert(bulk===620,'every drill schedule loads, past the first page: '+bulk);
+    tables.drill_queue=tables.drill_queue.filter(row=>!String(row.drill_key).startsWith('bulk-'));
+    // Games archived as a guest join the account at sign-in; a write the
+    // browser refuses keeps the guest copy.
+    const guest=await fresh();
+    await guest.evaluate(()=>GameArchive.add({id:'guest-game',at:Date.now(),result:'You won',side:'white',elo:1200,startFen:'',pgn:'1. e4 e5',reviews:[]}));
+    const refused=await guest.evaluate(owner=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException('Fixture quota','QuotaExceededError');};try{return {moved:GameArchive.adopt(owner),kept:GameArchive.has('guest-game')};}finally{Storage.prototype.setItem=real;}},users.a.id);
+    assert(!refused.moved&&refused.kept,'a refused archive write keeps the guest game');
+    await signIn(guest);
+    assert(await guest.evaluate(()=>GameArchive.has('guest-game')&&localStorage.getItem(GameArchive.KEY)===null),'a guest game joins the account archive at sign-in');
     // Failed sign-out must leave the real session and UI consistent.
     failLogout=true;await openSettings(b,'account');await b.locator('#btn-coach-logout').click();
     await b.waitForFunction(()=>!coachAuthUser&&document.querySelector('#coach-auth-status').textContent.includes('Signed out on this browser.'));

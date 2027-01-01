@@ -3201,6 +3201,63 @@ async page => {
     return problems;
   });
 
+  await check('a game the archive cannot store says so in the summary', async () => {
+    const problems = [];
+    await freshCoach();
+    const shown = await page.evaluate(() => {
+      const visible = () => document.getElementById('summary-archive-warning').checkVisibility();
+      coachGame = new Chess();
+      coachGame.move('e4');
+      coachReviewLog = [];
+      coachStats = { moves: 1, best: 1, excellent: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+      const real = Storage.prototype.setItem;
+      Storage.prototype.setItem = function() { throw new DOMException('Fixture quota', 'QuotaExceededError'); };
+      let refused;
+      try { showPostGameSummary('You resigned.'); refused = visible(); } finally { Storage.prototype.setItem = real; }
+      showPostGameSummary('You resigned.');
+      return { refused, stored: visible() };
+    });
+    if (!shown.refused) problems.push('a refused archive write showed no warning');
+    if (shown.stored) problems.push('the warning stayed after the game was stored');
+    await freshCoach();
+    return problems;
+  });
+
+  await check('phone: the start button is under the board on the first screen, and touching a piece points to it', async () => {
+    const problems = [];
+    if (!page.context().browser()) return ['no browser handle to open a phone context'];
+    const ctx = await sizedContext(375, 812, true);
+    try {
+      const tp = await ctx.newPage();
+      await tp.addInitScript(() => { try { sessionStorage.setItem('ui:desktop-notice-dismissed', '1'); } catch (e) {} });
+      await tp.goto(base + '/?view=coach');
+      await tp.waitForFunction(() => typeof engineClient !== 'undefined' && !!coachBoard);
+      await tp.waitForTimeout(300);
+      const where = () => tp.evaluate(() => {
+        const button = document.getElementById('btn-coach-next-action');
+        return { bottom: button.getBoundingClientRect().bottom, nav: document.querySelector('.top-nav').getBoundingClientRect().top, inPlan: !!button.closest('#coach-daily-plan'), left: button.getBoundingClientRect().left, width: button.getBoundingClientRect().width };
+      });
+      const ready = await where();
+      if (ready.inPlan || ready.bottom > ready.nav || ready.left < 8 || ready.width < 300 || ready.left + ready.width > 375) problems.push('Start training is not under the board on the first screen: ' + JSON.stringify(ready));
+      await boardSquare(tp, 'coachBoard', 'e2').tap();
+      const hint = await tp.locator('#coach-status').textContent();
+      if (!/Press Start training first/.test(hint)) problems.push('touching a piece before the game gave no hint: ' + hint);
+      if (await tp.evaluate(() => coachGameActive)) problems.push('touching a piece started a game');
+      await tp.locator('#btn-coach-next-action').tap();
+      await tp.waitForFunction(() => coachGameActive && !coachThinking, null, { timeout: 60000 });
+      await tp.waitForTimeout(200);
+      if (!(await where()).inPlan) problems.push('the button did not go back to the session card once a game started');
+      await tp.reload();
+      await tp.evaluate(() => localStorage.clear());
+      await tp.goto(base + '/?view=coach');
+      await tp.waitForFunction(() => !!coachBoard);
+      await tp.setViewportSize({ width: 1440, height: 900 });
+      await tp.waitForTimeout(300);
+      if (!(await where()).inPlan) problems.push('the button stayed under the board in the desktop layout');
+    } finally { await ctx.close(); }
+    return problems;
+  });
+
   await check('phone: keyboard and screen-reader order follow the drawn order, and desktop gets the markup order back', async () => {
     const problems = [];
     if (!page.context().browser()) return ['no browser handle to open a phone context'];

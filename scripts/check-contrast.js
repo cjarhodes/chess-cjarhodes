@@ -66,7 +66,10 @@ function rgba(value) {
 function colour(vars, spec) {
   if (!Array.isArray(spec)) return resolve(vars, spec);
   const [over, under] = spec;
-  const [r, g, b, a] = rgba(resolve(vars, over));
+  // '--token 20%' is color-mix(in srgb, token 20%, transparent).
+  const [token, share] = over.split(' ');
+  const [r, g, b, alpha] = rgba(resolve(vars, token));
+  const a = share ? alpha * parseFloat(share) / 100 : alpha;
   const base = rgb(resolve(vars, under));
   return '#' + [r, g, b].map((v, i) => Math.round(v * a + base[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
 }
@@ -89,6 +92,8 @@ const TEXT = [
   ['--accent-text', ['--accent-soft', '--bg']], ['--accent-text', ['--accent-soft', '--surface']],
   ['--text', ['--accent-soft', '--bg']], ['--text', ['--accent-soft', '--surface']],
   ['--danger', '--surface'],
+  // The trap badge in the opening list.
+  ['--text', ['--danger 20%', '--bg']], ['--text', ['--danger 20%', '--surface']],
   // The phone tab bar: idle and selected tabs.
   ['--text-2', '--nav-bg'], ['--accent-text', '--nav-active'],
 ].map(p => [...p, 4.5]);

@@ -1031,7 +1031,7 @@ header .subtitle {
   font-size: var(--text-xs);
   font-weight: 600;
   background: color-mix(in srgb, var(--danger) 20%, transparent);
-  color: var(--accent-text);
+  color: var(--text);
   border-radius: var(--radius-sm);
   padding: 0.08rem 0.35rem;
   margin-left: 0.4rem;
@@ -1858,6 +1858,10 @@ input[type=range].strength-slider::-moz-range-thumb {
   35%  { transform: scale(1.04); opacity: 1;   }
   100% { transform: scale(1);    opacity: 1;   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .ctrl-btn.nudge { animation: startNudge 0.5s ease 2; }
+}
+@keyframes startNudge { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) {
   .summary-overlay,
   .summary-card,
@@ -1869,6 +1873,11 @@ input[type=range].strength-slider::-moz-range-thumb {
   font-weight: 500;
   color: var(--text);
   line-height: 1.2;
+}
+.summary-archive-warning {
+  margin-bottom: 0.9rem;
+  font-size: var(--text-sm);
+  color: var(--danger);
 }
 .summary-subtitle {
   font-family: var(--family-ui);
@@ -3359,6 +3368,8 @@ html.settings-open { overflow: hidden; }
   .coach-analysis-strip { width: auto; max-width: none; }
   /* Typing a move is an extra on a touch screen: it goes last. */
   .keyboard-move { order: 2; }
+  /* The start button, while it sits under the board (src/ui/layout.js). */
+  .coach-board-area > #btn-coach-next-action { width: auto; min-height: 48px; }
   .mode-toggle { align-self: center; }
   .mode-btn { flex: 1 1 0; }
   .board-controls { flex-wrap: wrap; justify-content: center; }

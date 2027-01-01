@@ -62,6 +62,22 @@
     return { v: 1, games: normalize(Array.from(byId.values())) };
   }
 
+  // Signing in: games archived as a guest join the account's list. The guest
+  // copy goes only once the account's is stored, so a full browser loses
+  // nothing and the next sign-in tries again.
+  function adopt(owner) {
+    if (!owner) return false;
+    const read = key => { try { return normalize(gamesOf(JSON.parse(localStorage.getItem(key)))); } catch (e) { return []; } };
+    const guest = read(KEY);
+    if (!guest.length) return false;
+    try {
+      localStorage.setItem(storageKeyFor(owner), JSON.stringify(merge({ v: 1, games: read(storageKeyFor(owner)) }, { v: 1, games: guest })));
+      localStorage.removeItem(KEY);
+    } catch (e) { return false; }
+    render();
+    return true;
+  }
+
   // White-perspective centipawns after the user's move (engine scores are
   // from the side to move, which is the opponent then).
   function whiteCp(review) {
@@ -103,8 +119,9 @@
       const list = load();
       const existing = list.find(row => row.id === id);
       if (existing) entry.at = existing.at;
-      save([entry].concat(list.filter(row => row.id !== id)));
+      const saved = save([entry].concat(list.filter(row => row.id !== id)));
       render();
+      return saved;
     } catch (e) { /* the archive must never break the game summary */ }
   }
 
@@ -606,7 +623,7 @@
     navigator.clipboard.writeText(viewer.game.pgn).then(() => done('Copied ✓'), () => done('Copy unavailable'));
   }
 
-  window.GameArchive = { KEY, LIMIT, record, add, has, load, open, close, render, remove, merge, storageKeyFor, _viewer: () => viewer };
+  window.GameArchive = { KEY, LIMIT, record, adopt, add, has, load, open, close, render, remove, merge, storageKeyFor, _viewer: () => viewer };
   const init = () => { render(); const tab = document.getElementById('tab-progress'); if (tab) tab.addEventListener('click', render); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

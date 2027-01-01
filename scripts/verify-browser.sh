@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Usage: verify-browser.sh [stage ...]. With no stages it runs them all, in
+# this order. CI may split them over jobs by name; scripts/validate-schema.js
+# checks that no stage is left out.
+ALL_STAGES=(smoke teaching recovery opponent ui progress opening-transfer learning-transfer account practice-ux cohesion puzzle behaviour)
+declare -A LABELS=(
+  [smoke]="Browser smoke" [teaching]="Teaching journey" [recovery]="Interruption recovery"
+  [opponent]="Opponent journey" [ui]="Coaching UI journey" [progress]="Useful Progress journey"
+  [opening-transfer]="Opening transfer journey" [learning-transfer]="Learning transfer journey"
+  [account]="Account continuity journey" [practice-ux]="Practice UX journey"
+  [cohesion]="Training cohesion journey" [puzzle]="Puzzle journey" [behaviour]="Behaviour unit"
+)
+declare -A FILES=([behaviour]=behaviour-units)
+STAGES=("$@")
+[[ $# -gt 0 ]] || STAGES=("${ALL_STAGES[@]}")
+for stage in "${STAGES[@]}"; do
+  if [[ -z "${LABELS[$stage]:-}" ]]; then
+    echo "Unknown stage: $stage. Stages: ${ALL_STAGES[*]}" >&2
+    exit 2
+  fi
+done
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${CHESS_SMOKE_PORT:-4173}"
 BASE_URL="http://127.0.0.1:${PORT}"
@@ -949,157 +970,24 @@ async page => {
 EOF
 )
 
-set +e
-SMOKE_OUTPUT=$(run_code "$SMOKE_CODE")
-SMOKE_EXIT=$?
-set -e
-echo "$SMOKE_OUTPUT"
-if [[ "$SMOKE_EXIT" -ne 0 || "$SMOKE_OUTPUT" == *"### Error"* ]]; then
-  echo "Browser smoke validation failed." >&2
-  exit 1
-fi
-echo "Browser smoke validation passed."
+run_stage() {
+  local label=$1 code=$2 output status
+  set +e
+  output=$(run_code "$code")
+  status=$?
+  set -e
+  echo "$output"
+  if [[ "$status" -ne 0 || "$output" == *"### Error"* ]]; then
+    echo "$label validation failed." >&2
+    exit 1
+  fi
+  echo "$label validation passed."
+}
 
-TEACHING_CODE=$(cat "$ROOT/scripts/verify-teaching-journeys.js")
-set +e
-TEACHING_OUTPUT=$(run_code "$TEACHING_CODE")
-TEACHING_EXIT=$?
-set -e
-echo "$TEACHING_OUTPUT"
-if [[ "$TEACHING_EXIT" -ne 0 || "$TEACHING_OUTPUT" == *"### Error"* ]]; then
-  echo "Teaching journey validation failed." >&2
-  exit 1
-fi
-echo "Teaching journey validation passed."
-
-RECOVERY_CODE=$(cat "$ROOT/scripts/verify-recovery-journeys.js")
-set +e
-RECOVERY_OUTPUT=$(run_code "$RECOVERY_CODE")
-RECOVERY_EXIT=$?
-set -e
-echo "$RECOVERY_OUTPUT"
-if [[ "$RECOVERY_EXIT" -ne 0 || "$RECOVERY_OUTPUT" == *"### Error"* ]]; then
-  echo "Interruption recovery validation failed." >&2
-  exit 1
-fi
-echo "Interruption recovery validation passed."
-
-OPPONENT_CODE=$(cat "$ROOT/scripts/verify-opponent-journeys.js")
-set +e
-OPPONENT_OUTPUT=$(run_code "$OPPONENT_CODE")
-OPPONENT_EXIT=$?
-set -e
-echo "$OPPONENT_OUTPUT"
-if [[ "$OPPONENT_EXIT" -ne 0 || "$OPPONENT_OUTPUT" == *"### Error"* ]]; then
-  echo "Opponent journey validation failed." >&2
-  exit 1
-fi
-echo "Opponent journey validation passed."
-
-UI_CODE=$(cat "$ROOT/scripts/verify-ui-journeys.js")
-set +e
-UI_OUTPUT=$(run_code "$UI_CODE")
-UI_EXIT=$?
-set -e
-echo "$UI_OUTPUT"
-if [[ "$UI_EXIT" -ne 0 || "$UI_OUTPUT" == *"### Error"* ]]; then
-  echo "Coaching UI journey validation failed." >&2
-  exit 1
-fi
-echo "Coaching UI journey validation passed."
-
-PROGRESS_CODE=$(cat "$ROOT/scripts/verify-progress-journeys.js")
-set +e
-PROGRESS_OUTPUT=$(run_code "$PROGRESS_CODE")
-PROGRESS_EXIT=$?
-set -e
-echo "$PROGRESS_OUTPUT"
-if [[ "$PROGRESS_EXIT" -ne 0 || "$PROGRESS_OUTPUT" == *"### Error"* ]]; then
-  echo "Useful Progress journey validation failed." >&2
-  exit 1
-fi
-echo "Useful Progress journey validation passed."
-
-OPENING_TRANSFER_CODE=$(cat "$ROOT/scripts/verify-opening-transfer-journeys.js")
-set +e
-OPENING_TRANSFER_OUTPUT=$(run_code "$OPENING_TRANSFER_CODE")
-OPENING_TRANSFER_EXIT=$?
-set -e
-echo "$OPENING_TRANSFER_OUTPUT"
-if [[ "$OPENING_TRANSFER_EXIT" -ne 0 || "$OPENING_TRANSFER_OUTPUT" == *"### Error"* ]]; then
-  echo "Opening transfer journey validation failed." >&2
-  exit 1
-fi
-echo "Opening transfer journey validation passed."
-
-LEARNING_TRANSFER_CODE=$(cat "$ROOT/scripts/verify-learning-transfer-journeys.js")
-set +e
-LEARNING_TRANSFER_OUTPUT=$(run_code "$LEARNING_TRANSFER_CODE")
-LEARNING_TRANSFER_EXIT=$?
-set -e
-echo "$LEARNING_TRANSFER_OUTPUT"
-if [[ "$LEARNING_TRANSFER_EXIT" -ne 0 || "$LEARNING_TRANSFER_OUTPUT" == *"### Error"* ]]; then
-  echo "Learning transfer journey validation failed." >&2
-  exit 1
-fi
-echo "Learning transfer journey validation passed."
-
-ACCOUNT_CODE=$(cat "$ROOT/scripts/verify-account-journeys.js")
-set +e
-ACCOUNT_OUTPUT=$(run_code "$ACCOUNT_CODE")
-ACCOUNT_EXIT=$?
-set -e
-echo "$ACCOUNT_OUTPUT"
-if [[ "$ACCOUNT_EXIT" -ne 0 || "$ACCOUNT_OUTPUT" == *"### Error"* ]]; then
-  echo "Account continuity journey validation failed." >&2
-  exit 1
-fi
-echo "Account continuity journey validation passed."
-
-PRACTICE_UX_CODE=$(cat "$ROOT/scripts/verify-practice-ux-journeys.js")
-set +e
-PRACTICE_UX_OUTPUT=$(run_code "$PRACTICE_UX_CODE")
-PRACTICE_UX_EXIT=$?
-set -e
-echo "$PRACTICE_UX_OUTPUT"
-if [[ "$PRACTICE_UX_EXIT" -ne 0 || "$PRACTICE_UX_OUTPUT" == *"### Error"* ]]; then
-  echo "Practice UX journey validation failed." >&2
-  exit 1
-fi
-echo "Practice UX journey validation passed."
-
-COHESION_CODE=$(cat "$ROOT/scripts/verify-cohesion-journeys.js")
-set +e
-COHESION_OUTPUT=$(run_code "$COHESION_CODE")
-COHESION_EXIT=$?
-set -e
-echo "$COHESION_OUTPUT"
-if [[ "$COHESION_EXIT" -ne 0 || "$COHESION_OUTPUT" == *"### Error"* ]]; then
-  echo "Training cohesion journey validation failed." >&2
-  exit 1
-fi
-echo "Training cohesion journey validation passed."
-
-PUZZLE_CODE=$(cat "$ROOT/scripts/verify-puzzle-journeys.js")
-set +e
-PUZZLE_OUTPUT=$(run_code "$PUZZLE_CODE")
-PUZZLE_EXIT=$?
-set -e
-echo "$PUZZLE_OUTPUT"
-if [[ "$PUZZLE_EXIT" -ne 0 || "$PUZZLE_OUTPUT" == *"### Error"* ]]; then
-  echo "Puzzle journey validation failed." >&2
-  exit 1
-fi
-echo "Puzzle journey validation passed."
-
-BEHAVIOUR_CODE=$(cat "$ROOT/scripts/verify-behaviour-units.js")
-set +e
-BEHAVIOUR_OUTPUT=$(run_code "$BEHAVIOUR_CODE")
-BEHAVIOUR_EXIT=$?
-set -e
-echo "$BEHAVIOUR_OUTPUT"
-if [[ "$BEHAVIOUR_EXIT" -ne 0 || "$BEHAVIOUR_OUTPUT" == *"### Error"* ]]; then
-  echo "Behaviour unit validation failed." >&2
-  exit 1
-fi
-echo "Behaviour unit validation passed."
+for stage in "${STAGES[@]}"; do
+  if [[ "$stage" == smoke ]]; then
+    run_stage "${LABELS[$stage]}" "$SMOKE_CODE"
+  else
+    run_stage "${LABELS[$stage]}" "$(cat "$ROOT/scripts/verify-${FILES[$stage]:-$stage-journeys}.js")"
+  fi
+done
