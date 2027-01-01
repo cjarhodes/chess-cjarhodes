@@ -208,7 +208,9 @@ its badge, and mistakes show the engine's choice as an arrow. On an inaccuracy, 
 the engine's choice is accepted, and so is any of its top three moves that
 keeps nearly the same winning chances; **Show answer** draws the engine's move. Copy the PGN
 or delete the game there. The archive is included in training
-backups (Settings → Training data → Export backup), and importing merges games by id. The live
+backups (Settings → Training data → Export backup), and importing merges games by id. Games
+played before signing in join the account's archive at sign-in, and the game
+summary says so if a game could not be stored. The live
 game is never touched (`game-archive.js`).
 
 **Import by username** (Import games → From Chess.com or Lichess) lists your
@@ -398,7 +400,8 @@ deploy (usually live within ~30 seconds). Security headers (CSP,
    relevant vendored/config file.
 2. Run `node --check` on `src/*/*.js`, and every `scripts/validate-*.js`
    validator.
-3. Run `scripts/verify-browser.sh` for the repeatable smoke coverage.
+3. Run `scripts/verify-browser.sh` for the repeatable browser coverage, or name
+   stages to run only those: `scripts/verify-browser.sh ui puzzle`.
 4. For schema changes, add a Supabase migration and run a local reset
    or linked `supabase db push`.
 5. Commit and push to `main`; Vercel auto-deploys to

@@ -3201,6 +3201,29 @@ async page => {
     return problems;
   });
 
+  await check('a file that fails to download shows a reload bar, a late optional script does not', async () => {
+    const problems = [];
+    const ctx = await sizedContext(375, 812, true);
+    try {
+      for (const file of ['src/core/opponent.js', 'styles.css', 'vendor/cm-chessboard/src/model/Extension.js']) {
+        const tp = await ctx.newPage();
+        await tp.route('**/' + file, route => route.fulfill({ status: 403, body: '' }));
+        await tp.goto(base + '/?view=coach');
+        const bar = tp.locator('#load-failure');
+        if (!(await bar.isVisible())) { problems.push(file + ' failed without a word'); await tp.close(); continue; }
+        await tp.unroute('**/' + file);
+        await bar.locator('button').tap();
+        await tp.waitForFunction(() => !document.getElementById('load-failure') && typeof coachBoard !== 'undefined' && !!coachBoard);
+        await tp.close();
+      }
+      const tp = await ctx.newPage();
+      await tp.goto(base + '/?view=coach');
+      await tp.evaluate(() => new Promise(resolve => { const s = document.createElement('script'); s.src = '/missing.js'; s.onerror = resolve; document.head.append(s); }));
+      if (await tp.locator('#load-failure').count()) problems.push('a script added at run time set off the bar');
+    } finally { await ctx.close(); }
+    return problems;
+  });
+
   await check('a game the archive cannot store says so in the summary', async () => {
     const problems = [];
     await freshCoach();
